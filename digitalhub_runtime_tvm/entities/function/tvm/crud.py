@@ -48,7 +48,7 @@ def new_function_tvm(
     )
     ```
     """
-    return new_function(
+    function = new_function(
         project=project,
         name=name,
         kind=EntityKinds.FUNCTION_TVM.value,
@@ -61,3 +61,4 @@ def new_function_tvm(
         format=format,
         ir_model=ir_model,
     )
+    return typing.cast("FunctionTvm", function)
