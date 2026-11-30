@@ -8,16 +8,3 @@ from digitalhub_runtime_tvm.entities.model.onnx.crud import log_onnx, register_o
 from digitalhub_runtime_tvm.entities.model.tflite.crud import log_tflite, register_tflite
 from digitalhub_runtime_tvm.entities.model.tvm_ir.crud import log_tvm_ir, register_tvm_ir
 from digitalhub_runtime_tvm.entities.model.tvm_so.crud import log_tvm_so, register_tvm_so
-
-__all__ = [
-    "entity_plugins",
-    "log_onnx",
-    "log_tflite",
-    "log_tvm_ir",
-    "log_tvm_so",
-    "new_function_tvm",
-    "register_onnx",
-    "register_tflite",
-    "register_tvm_ir",
-    "register_tvm_so",
-]
