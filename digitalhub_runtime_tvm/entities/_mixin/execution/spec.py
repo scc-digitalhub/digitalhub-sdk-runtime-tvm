@@ -24,15 +24,17 @@ class TvmServeSpecMixin(Spec):
     """Options for a TVM Serve Run."""
 
     # The shared SDK builder also accepts the field alias in keyword arguments.
-    so_model_path: str = Field(
+    so_model_path: str | None = Field(
+        default=None,
         alias="model_path",
         validation_alias="so_model_path",
         serialization_alias="so_model_path",
         pattern=r"^store://[^/]+/model/tvm-so/[^/:]+:[^/]+$",
     )
+    target_architecture: str | None = None
     served_name: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9]([a-zA-Z0-9._-]*[a-zA-Z0-9])?$")
     image: str | None = None
-    replicas: int | None = Field(default=None, ge=0)
+    replicas: int | None = Field(default=None, ge=1)
     workers: int | None = Field(default=None, ge=1)
     service_type: CoreServiceType | None = Field(default=None, json_schema_extra={"default": "ClusterIP"})
     service_name: str | None = None
