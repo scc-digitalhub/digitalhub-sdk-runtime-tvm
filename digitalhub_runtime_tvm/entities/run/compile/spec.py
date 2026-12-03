@@ -87,36 +87,30 @@ class RunSpecTvmRunCompile(RunSpecTvmRun):
     @classmethod
     def __get_pydantic_json_schema__(cls, core_schema, handler):
         schema = handler(core_schema)
-        schema.setdefault("allOf", []).extend(
-            [
-                {
-                    "if": {"required": ["target"], "properties": {"target": {"type": "object", "minProperties": 1}}},
-                    "then": {"properties": {"target_architecture": {"enum": [None, "auto", "cpu", "llvm"]}}},
-                },
-                {
-                    "if": {
-                        "required": ["target", "tuning"],
-                        "properties": {
-                            "target": {
-                                "type": "object",
-                                "required": ["kind"],
-                                "properties": {"kind": {"const": "cuda"}},
-                            },
-                            "tuning": {
-                                "type": "object",
-                                "required": ["tuning_mode"],
-                                "properties": {"tuning_mode": {"const": "tune"}},
-                            },
+        schema.setdefault("allOf", []).append(
+            {
+                "if": {
+                    "required": ["target", "tuning"],
+                    "properties": {
+                        "target": {
+                            "type": "object",
+                            "required": ["kind"],
+                            "properties": {"kind": {"const": "cuda"}},
+                        },
+                        "tuning": {
+                            "type": "object",
+                            "required": ["tuning_mode"],
+                            "properties": {"tuning_mode": {"const": "tune"}},
                         },
                     },
-                    "then": {
-                        "properties": {
-                            "target": {"required": list(_CUDA_DEVICE_LIMITS)},
-                            "tuning": {"properties": {"tuning_enable_cpu_cache_flush": {"enum": [None, False]}}},
-                        }
-                    },
                 },
-            ]
+                "then": {
+                    "properties": {
+                        "target": {"required": list(_CUDA_DEVICE_LIMITS)},
+                        "tuning": {"properties": {"tuning_enable_cpu_cache_flush": {"enum": [None, False]}}},
+                    }
+                },
+            }
         )
         return schema
 
@@ -152,8 +146,6 @@ class RunSpecTvmRunCompile(RunSpecTvmRun):
         if not target:
             return self
 
-        if self.target_architecture not in (None, "auto", "cpu", "llvm"):
-            raise ValueError("Use target or target_architecture, not both; leave the profile at auto")
         kind = target.get("kind")
         if kind not in ("llvm", "cuda"):
             raise ValueError("target.kind must be llvm or cuda")

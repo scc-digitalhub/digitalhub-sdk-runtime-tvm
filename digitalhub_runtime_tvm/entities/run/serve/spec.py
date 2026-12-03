@@ -13,6 +13,14 @@ class RunSpecTvmRunServe(RunSpecTvmRun, TvmServeSpecMixin):
     Tvm serve run specifications.
     """
 
+    @classmethod
+    def from_dict(cls, obj: dict):
+        # Older CORE versions persisted zero replicas on failed Serve runs.
+        if type(obj.get("replicas")) is int and obj["replicas"] == 0:
+            spec = super().from_dict({**obj, "replicas": None})
+            return spec.model_copy(update={"replicas": 0})
+        return super().from_dict(obj)
+
     @model_validator(mode="before")
     @classmethod
     def read_legacy_path(cls, data):

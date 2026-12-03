@@ -28,7 +28,7 @@ Use this extension with CORE 0.16's Run specs:
 | Task        | `function`, `resources`, `profile`, `envs`, `secrets`, `volumes`                            |
 | Build Run   | `image` and ONNX conversion options                                                         |
 | Compile Run | `ir_model_path`, `target_architecture` or `target`, `tag`, `image`, `optimization`, `tuning`   |
-| Serve Run   | `so_model_path`, `served_name`, `image`, `replicas`, `workers`, `service_type`, `service_name` |
+| Serve Run   | `target_architecture`, `so_model_path`, `served_name`, `image`, `replicas`, `workers`, `service_type`, `service_name` |
 
 Pass TVM options to each Run; old Task options and previous Runs do not provide
 defaults. Common Task settings can be overridden for one Run.
@@ -39,18 +39,17 @@ import digitalhub as dh
 project = dh.get_or_create_project("my-project")
 model = project.log_onnx(name="xinet", source="model.onnx")
 function = project.new_function(name="xinet", kind="tvm", model=model.key)
-function.run("build", sort_onnx=True, simplify=True, wait=True)
-compiled = function.run(
-    "compile",
+built = function.run("build", sort_onnx=True, simplify=True, wait=True)
+compiled = function.compile_from(
+    built,
     target_architecture="amd64",
     resources={"cpu": "4", "mem": "8Gi"},
     optimization={"opt_level": 3, "exec_mode": "bytecode", "benchmark_runs": 10},
     tuning={"tuning_mode": "off"},
     wait=True,
 )
-function.run(
-    "serve",
-    so_model_path=compiled.status.to_dict()["outputs"]["compiled_so"],
+function.serve_from(
+    compiled,
     served_name="xinet",
     workers=1,
     resources={"cpu": "4", "mem": "2Gi"},
@@ -68,8 +67,7 @@ dependencies. It is independent of `simplify`. With sorting disabled, ONNX valid
 remains enabled and rejects unordered graphs. The source ONNX Model is preserved;
 the build publishes the converted TVM IR rather than a separate sorted ONNX Model.
 
-Compile accepts `ir_model_path` to override `function.ir_model`; serve requires a
-versioned `so_model_path` from the chosen Compile's `status.outputs.compiled_so`.
+Compile accepts `ir_model_path` to override `function.spec.ir_model`. Serve uses the target preset supplied by the execution profile or by the Run's `target_architecture`. For the Function's current IR, CORE chooses the most recently requested compatible Compile that completed successfully and still has a ready Model. Set `so_model_path` to a versioned `tvm-so` key to pin a specific build. The Serve Run keeps that key for its lifetime.
 Other serve options are `served_name`, `image`,
 `replicas`, `workers`, `service_type` and `service_name`.
 
@@ -77,10 +75,9 @@ Compile options are serialized in `optimization` and `tuning` groups, as in CORE
 Flat keyword arguments such as `opt_level=3` and `tuning_mode="off"` are also accepted;
 explicit grouped values take precedence. Omitted values use CORE defaults.
 
-CORE saves only the build's `ir_model` reference on the Function. Each Compile keeps
-its own output, so compiling for another architecture does not change the Model
-selected by a Serve. Legacy Function `so_model` values are ignored; a new Serve
-without `so_model_path` is rejected. Existing services retain their selected Model.
+Serve requires at least one replica on new Runs. The SDK can also read a historical Run saved with zero replicas.
+
+Use `function.run("serve", profile="local-amd64")` when that profile supplies a serving target. With a placement-only profile, add `target_architecture="amd64"`. To reuse a particular completed Compile, call `function.serve_from(compile_run, profile="local-amd64")`. Profile names depend on your deployment.
 
 ### CPU profiles and explicit targets
 
@@ -104,7 +101,7 @@ function.run(
 )
 ```
 
-Do not combine an explicit target with a non-auto `target_architecture`. Optional
+CORE checks explicit targets against the deployment’s catalogue. An explicit target accepts the auto preset and its configured aliases. A concrete preset already defines its target. Optional
 `optimization.cross_cc_options` takes separate compiler arguments, for example
 `["--sysroot=/opt/sysroots/arm64"]`; that directory must exist in the compile image.
 When selecting a preset, omit it to inherit the preset's arguments, or pass `[]`
@@ -157,11 +154,12 @@ function.run(
 
 Use `x86_64-linux-gnu` for an AMD64 host. CORE also provides the
 `target_architecture="jetson_orin_cuda"` preset for `sm_87` with an
-`aarch64-linux-gnu` host; omit `target` when selecting it. Target selection does
-not choose a Kubernetes profile, request a GPU, or supply a CUDA image. Set those
-Task/Run settings for the cluster and use a CUDA-enabled TVM toolchain with `nvcc`
-and a linker for the selected host. The image and scheduling profile above are
-placeholders for your cluster configuration.
+`aarch64-linux-gnu` host; omit `target` when selecting it. CORE selects the compiler image from the target and the serve image from the compiled model.
+An explicit `image` overrides either default. Select a Run profile compatible with the node.
+For offline CUDA compilation set `optimization={"benchmark_runs": 0}` and
+specify the destination GPU architecture and LLVM host in `target`. The toolkit selects the host linker
+when cross-compiling. Use `optimization.cross_cc` to override it. Pass the completed Run to
+`function.serve_from` with the GPU profile configured for the destination.
 
 CUDA tuning requires explicit device limits from the real GPU profile:
 `max_shared_memory_per_block`, `max_threads_per_block` and `thread_warp_size` in
@@ -171,6 +169,24 @@ configured remote GPU. CPU cache flushing is unsupported for CUDA tuning.
 Serving uses the compiled Model's target metadata to select the backend. Use the
 same Serve Run options with a CUDA-capable serving image and a compatible visible
 NVIDIA GPU/driver; there is no separate serve device option.
+
+## Compare Go and Rust inference with ONNX Runtime
+
+Build and compile the ONNX once, then call `serve_from` twice on the same Compile Run.
+Use the default Go image for one service and the compatible Rust image as the other
+Run's `image`. Use the same served name and compatible GPU profiles. From a client
+with access to both endpoints, install `numpy onnxruntime requests` and run:
+
+```sh
+python examples/check_onnx_inference.py model.onnx inputs.npz "$GO_INFER_URL" "$RUST_INFER_URL"
+```
+
+The NPZ contains named FP32 inputs. The example checks each named FP32 output against
+the CPU reference, including its shape and all values. Use `--atol` and `--rtol` for
+model-specific tolerances. An ONNX model can expose FP32 inputs and outputs while
+using FP16 weights and internal casts. If the check fails, compare the same compiled
+model and input in the TVM Python VM to distinguish serving differences from
+differences between TVM and the reference. The same check works on CPU endpoints.
 
 ## Development
 
