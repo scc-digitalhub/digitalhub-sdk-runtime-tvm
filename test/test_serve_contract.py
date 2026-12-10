@@ -12,7 +12,6 @@ from digitalhub.plugins import build_spec
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
-from digitalhub_runtime_tvm.entities.function.tvm.crud import new_function_tvm
 from digitalhub_runtime_tvm.entities.function.tvm.spec import FunctionSpecTvm
 from digitalhub_runtime_tvm.entities.model.tvm.models import TensorSpec
 from digitalhub_runtime_tvm.entities.run.compile.spec import RunSpecTvmRunCompile
@@ -63,8 +62,11 @@ def test_explicit_serve_model_must_be_versioned(so_model_path):
 
 def test_serve_cannot_use_a_legacy_function_or_run_reference():
     run = RunSpecTvmRunServe(
-        function="tvm://test/function:1", task="tvm+serve://test/task",
-        profile="orin", target_architecture="jetson_orin_cuda", so_model="store://test/model/tvm-so/model:old",
+        function="tvm://test/function:1",
+        task="tvm+serve://test/task",
+        profile="orin",
+        target_architecture="jetson_orin_cuda",
+        so_model="store://test/model/tvm-so/model:old",
     ).to_dict()
     assert run["target_architecture"] == "jetson_orin_cuda"
     assert "so_model_path" not in run
@@ -89,21 +91,6 @@ def test_legacy_function_and_run_snapshots_remain_readable_without_mutation():
     assert "so_model" not in parsed
     assert "so_model" in run
     assert RunSpecTvmRunServe.from_dict({**run, "replicas": 0}).to_dict()["replicas"] == 0
-
-
-def test_legacy_crud_positional_arguments_keep_uuid_and_version():
-    with mock.patch("digitalhub_runtime_tvm.entities.function.tvm.crud.new_function") as create:
-        new_function_tvm("project", "model", "source.onnx", "onnx", "ir-key", "legacy-so", "uuid", "version")
-    assert create.call_args.kwargs["uuid"] == "uuid"
-    assert create.call_args.kwargs["version"] == "version"
-    assert "so_model" not in create.call_args.kwargs
-
-
-def test_legacy_crud_keyword_does_not_store_a_compiled_model():
-    with mock.patch("digitalhub_runtime_tvm.entities.function.tvm.crud.new_function") as create:
-        new_function_tvm("project", "model", "source.onnx", so_model="legacy-so", uuid="uuid")
-    assert create.call_args.kwargs["uuid"] == "uuid"
-    assert "so_model" not in create.call_args.kwargs
 
 
 @pytest.mark.parametrize(
@@ -198,10 +185,13 @@ def test_legacy_path_serializes_with_phase_name(spec_cls, kind, field, model_kin
         build_spec(spec_cls, **legacy, **{field: key + "2"})
 
 
-@pytest.mark.parametrize("action,method,output,field,kind", [
-    ("build", "compile_from", "ir_module", "ir_model_path", "tvm-ir"),
-    ("compile", "serve_from", "compiled_so", "so_model_path", "tvm-so"),
-])
+@pytest.mark.parametrize(
+    "action,method,output,field,kind",
+    [
+        ("build", "compile_from", "ir_module", "ir_model_path", "tvm-ir"),
+        ("compile", "serve_from", "compiled_so", "so_model_path", "tvm-so"),
+    ],
+)
 def test_forward_completed_run(action, method, output, field, kind):
     from digitalhub_runtime_tvm.entities.function.tvm.entity import FunctionTvm
 

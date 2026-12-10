@@ -4,25 +4,17 @@
 
 from digitalhub.plugins import (
     Action,
-    BuilderDef,
     CrudPlugin,
     ExecFamily,
     ExecutableActions,
-    FunctionBuilder,
-    Model,
-    ModelBuilder,
-    ModelStatus,
-    Run,
-    RunBuilder,
-    RunStatus,
+    FunctionDef,
+    ModelDef,
+    RunDef,
     ServeRun,
-    Status,
-    Task,
-    TaskBuilder,
+    TaskDef,
 )
 
 from digitalhub_runtime_tvm.entities._commons.enums import Actions, EntityKinds
-from digitalhub_runtime_tvm.entities.function.tvm.crud import new_function_tvm
 from digitalhub_runtime_tvm.entities.function.tvm.entity import FunctionTvm
 from digitalhub_runtime_tvm.entities.function.tvm.spec import FunctionSpecTvm
 from digitalhub_runtime_tvm.entities.model.onnx.crud import log_onnx, register_onnx
@@ -45,76 +37,31 @@ from digitalhub_runtime_tvm.entities.task.serve.spec import TaskSpecTvmServe
 RUNTIME_TVM_BUILDER = "digitalhub_runtime_tvm.runtimes.builder:RuntimeTvmBuilder"
 
 tvm = ExecFamily(
-    executable=BuilderDef(
-        EntityKinds.FUNCTION_TVM,
-        FunctionTvm,
-        FunctionSpecTvm,
-        Status,
-        base=FunctionBuilder,
-        shortcuts=(CrudPlugin(new_function_tvm),),
-    ),
+    executable=FunctionDef(EntityKinds.FUNCTION_TVM, FunctionSpecTvm, entity=FunctionTvm),
     actions={
         ExecutableActions.BUILD: Action(
-            task=BuilderDef(EntityKinds.TASK_TVM_BUILD, Task, TaskSpecTvmBuild, Status, base=TaskBuilder),
-            run=BuilderDef(EntityKinds.RUN_TVM_BUILD, Run, RunSpecTvmRunBuild, RunStatus, base=RunBuilder),
+            task=TaskDef(EntityKinds.TASK_TVM_BUILD, TaskSpecTvmBuild),
+            run=RunDef(EntityKinds.RUN_TVM_BUILD, RunSpecTvmRunBuild),
         ),
         Actions.COMPILE: Action(
-            task=BuilderDef(EntityKinds.TASK_TVM_COMPILE, Task, TaskSpecTvmCompile, Status, base=TaskBuilder),
-            run=BuilderDef(EntityKinds.RUN_TVM_COMPILE, Run, RunSpecTvmRunCompile, RunStatus, base=RunBuilder),
+            task=TaskDef(EntityKinds.TASK_TVM_COMPILE, TaskSpecTvmCompile),
+            run=RunDef(EntityKinds.RUN_TVM_COMPILE, RunSpecTvmRunCompile),
         ),
         ExecutableActions.SERVE: Action(
-            task=BuilderDef(EntityKinds.TASK_TVM_SERVE, Task, TaskSpecTvmServe, Status, base=TaskBuilder),
-            run=BuilderDef(EntityKinds.RUN_TVM_SERVE, ServeRun, RunSpecTvmRunServe, RunStatus, base=RunBuilder),
+            task=TaskDef(EntityKinds.TASK_TVM_SERVE, TaskSpecTvmServe),
+            run=RunDef(EntityKinds.RUN_TVM_SERVE, RunSpecTvmRunServe, entity=ServeRun),
         ),
     },
     runtime_builder=RUNTIME_TVM_BUILDER,
 )
 
 _models = (
-    BuilderDef(
-        EntityKinds.MODEL_ONNX,
-        Model,
-        ModelSpecOnnx,
-        ModelStatus,
-        base=ModelBuilder,
-        shortcuts=(
-            CrudPlugin(log_onnx),
-            CrudPlugin(register_onnx),
-        ),
+    ModelDef(EntityKinds.MODEL_ONNX, ModelSpecOnnx, shortcuts=(CrudPlugin(log_onnx), CrudPlugin(register_onnx))),
+    ModelDef(
+        EntityKinds.MODEL_TFLITE, ModelSpecTflite, shortcuts=(CrudPlugin(log_tflite), CrudPlugin(register_tflite))
     ),
-    BuilderDef(
-        EntityKinds.MODEL_TFLITE,
-        Model,
-        ModelSpecTflite,
-        ModelStatus,
-        base=ModelBuilder,
-        shortcuts=(
-            CrudPlugin(log_tflite),
-            CrudPlugin(register_tflite),
-        ),
-    ),
-    BuilderDef(
-        EntityKinds.MODEL_TVM_IR,
-        Model,
-        ModelSpecTvmIr,
-        ModelStatus,
-        base=ModelBuilder,
-        shortcuts=(
-            CrudPlugin(log_tvm_ir),
-            CrudPlugin(register_tvm_ir),
-        ),
-    ),
-    BuilderDef(
-        EntityKinds.MODEL_TVM_SO,
-        Model,
-        ModelSpecTvmSo,
-        ModelStatus,
-        base=ModelBuilder,
-        shortcuts=(
-            CrudPlugin(log_tvm_so),
-            CrudPlugin(register_tvm_so),
-        ),
-    ),
+    ModelDef(EntityKinds.MODEL_TVM_IR, ModelSpecTvmIr, shortcuts=(CrudPlugin(log_tvm_ir), CrudPlugin(register_tvm_ir))),
+    ModelDef(EntityKinds.MODEL_TVM_SO, ModelSpecTvmSo, shortcuts=(CrudPlugin(log_tvm_so), CrudPlugin(register_tvm_so))),
 )
 
 entity_plugins = (
