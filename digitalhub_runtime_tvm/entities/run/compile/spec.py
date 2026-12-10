@@ -6,6 +6,7 @@ import re
 from typing import ClassVar
 
 from pydantic import Field, field_validator, model_validator
+from pydantic.json_schema import JsonDict
 
 from digitalhub_runtime_tvm.entities.run._base.spec import RunSpecTvmRun, normalize_model_path
 from digitalhub_runtime_tvm.entities.run.compile.models import TvmOptimization, TvmTuning
@@ -13,7 +14,7 @@ from digitalhub_runtime_tvm.entities.run.compile.models import TvmOptimization, 
 _CUDA_ARCH_PATTERN = r"^sm_[0-9]+[a-z]?$"
 _CUDA_HOST_TRIPLE_PATTERN = r"^(x86_64|amd64|aarch64|arm64)(-[A-Za-z0-9_+.]+)*-linux-gnu$"
 _CUDA_DEVICE_LIMITS = ("max_shared_memory_per_block", "max_threads_per_block", "thread_warp_size")
-_LLVM_TARGET_PROPERTIES = {
+_LLVM_TARGET_PROPERTIES: JsonDict = {
     "mtriple": {"type": "string"},
     "mcpu": {"type": "string"},
     "mfloat-abi": {"type": "string"},

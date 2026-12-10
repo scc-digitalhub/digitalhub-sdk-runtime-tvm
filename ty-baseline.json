@@ -1,13 +1,4 @@
 {
   "version": 0,
-  "files": {
-    "digitalhub_runtime_tvm/entities/run/compile/spec.py": [
-      {
-        "rule": "no-matching-overload",
-        "startColumn": 26,
-        "endColumn": 5,
-        "lineCount": 35
-      }
-    ]
-  }
+  "files": {}
 }
