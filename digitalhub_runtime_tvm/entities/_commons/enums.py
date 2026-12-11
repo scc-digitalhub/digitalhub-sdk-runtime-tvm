@@ -8,9 +8,7 @@ from enum import Enum
 
 
 class EntityKinds(Enum):
-    """
-    Entity kinds.
-    """
+    """Entity kinds."""
 
     MODEL_ONNX = "onnx"
     MODEL_TFLITE = "tflite"
@@ -26,8 +24,6 @@ class EntityKinds(Enum):
 
 
 class Actions(Enum):
-    """
-    Task actions.
-    """
+    """Task actions."""
 
     COMPILE = "compile"

@@ -3,50 +3,40 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import pytest
+from digitalhub.factory.registry import registry
 from digitalhub.plugins import build_spec
 from pydantic import ValidationError
 
-from digitalhub_runtime_tvm.entities._mixin.execution.spec import TvmBuildSpecMixin, TvmServeSpecMixin
+from digitalhub_runtime_tvm.entities._commons.enums import EntityKinds
 from digitalhub_runtime_tvm.entities.function.tvm.spec import FunctionSpecTvm
+from digitalhub_runtime_tvm.entities.model._base.models import TensorSpec
 from digitalhub_runtime_tvm.entities.model.onnx.spec import ModelSpecOnnx
-from digitalhub_runtime_tvm.entities.model.tvm.models import TensorSpec
 from digitalhub_runtime_tvm.entities.run.build.spec import RunSpecTvmRunBuild
-from digitalhub_runtime_tvm.entities.run.compile.models import TvmOptimization, TvmTuning
 from digitalhub_runtime_tvm.entities.run.compile.spec import RunSpecTvmRunCompile
-from digitalhub_runtime_tvm.entities.run.serve.spec import RunSpecTvmRunServe
-from digitalhub_runtime_tvm.entities.task.build.spec import TaskSpecTvmBuild
-from digitalhub_runtime_tvm.entities.task.compile.spec import TaskSpecTvmCompile
-from digitalhub_runtime_tvm.entities.task.serve.spec import TaskSpecTvmServe
+from digitalhub_runtime_tvm.entities.task.spec import TaskSpecTvm
 
 
-def test_tvm_action_mixins_have_one_runtime_owner():
-    assert TvmBuildSpecMixin not in TaskSpecTvmBuild.__mro__
-    assert TvmBuildSpecMixin in RunSpecTvmRunBuild.__mro__
-    assert TvmServeSpecMixin not in TaskSpecTvmServe.__mro__
-    assert TvmServeSpecMixin in RunSpecTvmRunServe.__mro__
+def test_a_tvm_run_cannot_run_locally():
+    with pytest.raises(TypeError, match="local_execution"):
+        build_spec(RunSpecTvmRunBuild, function="function", task="tvm+build://task", local_execution=True)
 
 
 @pytest.mark.parametrize(
-    ("spec_class", "action", "options"),
+    ("kind", "options"),
     [
-        (RunSpecTvmRunBuild, "build", {}),
-        (RunSpecTvmRunCompile, "compile", {"ir_model_path": "store://test/model/tvm-ir/model:v1"}),
-        (RunSpecTvmRunServe, "serve", {"so_model_path": "store://test/model/tvm-so/model:v1"}),
+        (EntityKinds.RUN_TVM_BUILD, {}),
+        (EntityKinds.RUN_TVM_COMPILE, {"ir_model_path": "store://test/model/tvm-ir/model:v1"}),
+        (EntityKinds.RUN_TVM_SERVE, {"so_model_path": "store://test/model/tvm-so/model:v1"}),
     ],
 )
-def test_core_remote_run_responses_remain_readable(spec_class, action, options):
-    snapshot = {
-        "function": "tvm://test/function:1",
-        "task": f"tvm+{action}://test/task",
-        "local_execution": False,
-        **options,
-    }
-    parsed = spec_class.from_dict(snapshot)
+def test_a_stored_tvm_run_with_the_local_execution_flag_is_read_and_runs_in_core(kind, options):
+    spec = {"function": "tvm://test/function:1", "task": "tvm+x://test/task", "local_execution": False, **options}
+    run = registry.get_entity_builder(kind.value).from_dict(
+        {"kind": kind.value, "project": "project", "id": "run-id", "metadata": {}, "spec": spec, "status": {}}
+    )
 
-    assert parsed.to_dict() == {"function": "tvm://test/function:1", "task": snapshot["task"], "inputs": {}, **options}
-    assert snapshot["local_execution"] is False
-    with pytest.raises(ValueError, match="only remote execution"):
-        spec_class.from_dict({**snapshot, "local_execution": True})
+    assert run.local_execution() is False
+    assert run.spec.to_dict() == {**spec, "inputs": {}}
 
 
 def test_tvm_function_and_model_specs_use_typed_fields():
@@ -69,77 +59,31 @@ def test_tvm_function_and_model_specs_use_typed_fields():
 
 def test_tvm_compile_options_belong_to_the_run():
     historical = {"function": "function", "opt_level": 3, "tuning_trials": 1}
-    task = TaskSpecTvmCompile.from_dict(historical)
+    task = TaskSpecTvm.from_dict(historical)
     assert task.function == "function"
     assert "opt_level" not in task.to_dict()
     assert historical["opt_level"] == 3
 
     with pytest.raises(TypeError, match="opt_level"):
-        build_spec(TaskSpecTvmCompile, **historical)
+        build_spec(TaskSpecTvm, **historical)
 
 
-def test_tvm_compile_run_groups_flat_options_and_validates_target():
-    run = build_spec(
-        RunSpecTvmRunCompile,
-        function="function",
-        task="tvm+compile://task",
-        target_architecture=" AMD64 ",
-        opt_level=3,
-        tuning_mode="off",
-        tuning_trials=4,
-    )
+def test_compile_options_go_to_core_as_given():
+    options = {"optimization": {"opt_level": 9, "unknown_option": True}, "tuning": {"tuning_mode": "tune"}}
+    run = build_spec(RunSpecTvmRunCompile, function="function", task="tvm+compile://task", **options)
 
-    assert run.target_architecture == "amd64"
-    assert isinstance(run.optimization, TvmOptimization)
-    assert run.optimization.opt_level == 3
-    assert isinstance(run.tuning, TvmTuning)
-    assert run.tuning.tuning_mode == "off"
-    assert run.to_dict()["optimization"] == {"opt_level": 3}
-    assert run.to_dict()["tuning"] == {"tuning_mode": "off", "tuning_trials": 4}
-
-    grouped = build_spec(
-        RunSpecTvmRunCompile,
-        function="function",
-        task="tvm+compile://task",
-        opt_level=1,
-        optimization={"opt_level": 2},
-    )
-    assert grouped.optimization.opt_level == 2
-
-    with pytest.raises(ValidationError):
-        build_spec(
-            RunSpecTvmRunCompile,
-            function="function",
-            task="tvm+compile://task",
-            opt_level=4,
-        )
-
-    with pytest.raises(ValidationError):
-        build_spec(
-            RunSpecTvmRunCompile,
-            function="function",
-            task="tvm+compile://task",
-            target={"kind": "cuda"},
-        )
-
-    with pytest.raises(TypeError, match="unknown_option"):
-        build_spec(
-            RunSpecTvmRunCompile,
-            function="function",
-            task="tvm+compile://task",
-            unknown_option=True,
-        )
+    assert run.to_dict() == {"function": "function", "task": "tvm+compile://task", "inputs": {}, **options}
 
 
-def test_tvm_option_models_keep_strict_config_and_sdk_serialization():
-    optimization = TvmOptimization(opt_level=3)
-    tuning = TvmTuning(tuning_mode="off", tuning_trials=4)
+def test_compile_options_are_passed_in_their_groups():
+    with pytest.raises(TypeError, match="opt_level, tuning_mode"):
+        build_spec(RunSpecTvmRunCompile, function="function", task="tvm+compile://task", opt_level=3, tuning_mode="off")
 
-    assert optimization.to_dict() == {"opt_level": 3}
-    assert tuning.to_dict() == {"tuning_mode": "off", "tuning_trials": 4}
 
-    with pytest.raises(ValidationError):
-        TvmOptimization(opt_level=3, unknown_option=True)
+def test_a_compile_run_with_a_field_unknown_to_the_sdk_is_read():
+    spec = RunSpecTvmRunCompile.from_dict({"function": "function", "task": "tvm+compile://task", "new_core_field": 1})
+
+    assert spec.to_dict()["new_core_field"] == 1
 
 
 def test_tvm_build_run_keeps_documented_run_options():

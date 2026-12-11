@@ -20,22 +20,12 @@ def normalize_model_path(data: dict, field: str) -> dict:
 
 
 class RunSpecTvmRun(RunSpecFunction):
-    """
-    Tvm run specifications.
-    """
+    """TVM run specifications."""
 
     model: str | None = None
     inputs: dict[str, str] = Field(default_factory=dict)
     format: TvmFormat | None = Field(default=None, json_schema_extra={"default": "auto"})
     ir_model: str | None = None
-
-    @classmethod
-    def from_dict(cls, obj: dict):
-        # Older CORE responses include this flag for remote-only runtimes.
-        data = dict(obj)
-        if data.pop("local_execution", None) not in (None, False):
-            raise ValueError("TVM runs support only remote execution")
-        return super().from_dict(data)
 
     @model_validator(mode="before")
     @classmethod

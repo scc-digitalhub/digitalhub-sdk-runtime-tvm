@@ -13,10 +13,10 @@ from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
 from digitalhub_runtime_tvm.entities.function.tvm.spec import FunctionSpecTvm
-from digitalhub_runtime_tvm.entities.model.tvm.models import TensorSpec
+from digitalhub_runtime_tvm.entities.model._base.models import TensorSpec
 from digitalhub_runtime_tvm.entities.run.compile.spec import RunSpecTvmRunCompile
 from digitalhub_runtime_tvm.entities.run.serve.spec import RunSpecTvmRunServe
-from digitalhub_runtime_tvm.entities.task.serve.spec import TaskSpecTvmServe
+from digitalhub_runtime_tvm.entities.task.spec import TaskSpecTvm
 
 
 def test_serve_spec_round_trip():
@@ -72,7 +72,7 @@ def test_serve_cannot_use_a_legacy_function_or_run_reference():
     assert "so_model_path" not in run
     assert "so_model" not in FunctionSpecTvm.model_fields
     assert "so_model" not in RunSpecTvmRunServe.model_fields
-    assert "so_model_path" not in TaskSpecTvmServe.model_fields
+    assert "so_model_path" not in TaskSpecTvm.model_fields
 
 
 def test_legacy_function_and_run_snapshots_remain_readable_without_mutation():
@@ -128,8 +128,6 @@ def test_model_selection_matches_the_core_export(so_model_path):
         ("served_name", "model/name"),
         ("served_name", "-model"),
         ("served_name", ""),
-        ("replicas", -1),
-        ("replicas", 0),
         ("workers", 0),
         ("service_type", "Unsupported"),
     ],
@@ -147,6 +145,12 @@ def test_invalid_serve_options_are_rejected(field, value):
     assert error.value.errors()[0]["loc"] == (field,)
 
 
+def test_serve_replicas_are_checked_by_core():
+    spec = build_spec(RunSpecTvmRunServe, function="tvm://test/function:1", task="tvm+serve://test/task", replicas=0)
+
+    assert spec.to_dict()["replicas"] == 0
+
+
 @pytest.mark.parametrize("shape", [[], [-1, 3], [1, 4]])
 def test_tensor_signature_serialization_preserves_shape_and_quantization(shape):
     values = {
@@ -158,7 +162,7 @@ def test_tensor_signature_serialization_preserves_shape_and_quantization(shape):
         "quantized_dimension": 1,
     }
     spec = TensorSpec.model_validate(values)
-    assert spec.to_dict() == values
+    assert spec.model_dump() == values
     assert TensorSpec.model_validate_json(spec.model_dump_json()) == spec
 
 

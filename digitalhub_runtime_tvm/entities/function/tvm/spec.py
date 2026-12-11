@@ -11,9 +11,7 @@ from digitalhub_runtime_tvm.entities._commons.models import TvmFormat
 
 
 class FunctionSpecTvm(Spec):
-    """
-    FunctionTvm specifications.
-    """
+    """TVM function specifications."""
 
     model: str
     """Source model path or store key."""

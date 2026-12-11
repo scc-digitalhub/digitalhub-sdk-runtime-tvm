@@ -4,15 +4,12 @@
 
 from __future__ import annotations
 
-from digitalhub.plugins import ModelSpec
 from pydantic import Field
 
-from digitalhub_runtime_tvm.entities.model.tvm.models import TensorSpec
+from digitalhub_runtime_tvm.entities.model._base.spec import ModelSpecTvmSource
 
 
-class ModelSpecOnnx(ModelSpec):
-    """ModelSpecOnnx specifications."""
+class ModelSpecOnnx(ModelSpecTvmSource):
+    """ONNX model specifications."""
 
-    inputs: list[TensorSpec] | None = None
-    outputs: list[TensorSpec] | None = None
     opset: int | None = Field(default=None, ge=1)

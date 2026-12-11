@@ -4,16 +4,13 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
-from digitalhub_runtime_tvm.entities.model.tvm.spec import ModelSpecTvm
-
-TvmSourceFormat = Literal["auto", "onnx", "tflite"]
+from digitalhub_runtime_tvm.entities._commons.models import TvmFormat
+from digitalhub_runtime_tvm.entities.model._base.spec import ModelSpecTvm
 
 
 class ModelSpecTvmIr(ModelSpecTvm):
-    """ModelSpecTvmIr specifications."""
+    """TVM Relax IR model specifications."""
 
-    source_format: TvmSourceFormat | None = None
+    source_format: TvmFormat | None = None
     keep_params_in_input: bool | None = None
     sanitize_input_names: bool | None = None

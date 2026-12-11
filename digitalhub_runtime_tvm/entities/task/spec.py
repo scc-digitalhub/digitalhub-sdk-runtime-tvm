@@ -6,7 +6,8 @@ from digitalhub.plugins import TaskSpecFunction
 from pydantic import ConfigDict
 
 
-class TvmTaskSpec(TaskSpecFunction):
-    """Shared task settings. Older snapshots can also contain run options."""
+class TaskSpecTvm(TaskSpecFunction):
+    """TVM task specifications."""
 
+    # Older snapshots can also contain run options.
     model_config = ConfigDict(extra="ignore")

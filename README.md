@@ -71,11 +71,10 @@ Compile accepts `ir_model_path` to override `function.spec.ir_model`. Serve uses
 Other serve options are `served_name`, `image`,
 `replicas`, `workers`, `service_type` and `service_name`.
 
-Compile options are serialized in `optimization` and `tuning` groups, as in CORE.
-Flat keyword arguments such as `opt_level=3` and `tuning_mode="off"` are also accepted;
-explicit grouped values take precedence. Omitted values use CORE defaults.
+Compile options are passed in the `optimization` and `tuning` groups, as in CORE.
+Omitted values use CORE defaults.
 
-Serve requires at least one replica on new Runs. The SDK can also read a historical Run saved with zero replicas.
+CORE requires at least one replica on new Serve Runs.
 
 Use `function.run("serve", profile="local-amd64")` when that profile supplies a serving target. With a placement-only profile, add `target_architecture="amd64"`. To reuse a particular completed Compile, call `function.serve_from(compile_run, profile="local-amd64")`. Profile names depend on your deployment.
 
@@ -201,11 +200,10 @@ settings. Align both repositories and all six TVM Task/Run schemas when integrat
 upstream changes that placed TVM fields on Tasks. Deployment profile names are
 validated against the server configuration; the SDK cannot enumerate them.
 
-Both runtime validation and JSON Schema apply tuning constraints only to active
-fields. CUDA tuning requires the three real device limits and rejects CPU cache
-flushing. Integral CUDA numbers such as `32.0` normalize to integers; booleans,
-strings, fractions and nonpositive limits are rejected. SDK profile strings are
-trimmed and lowercased before serialization; schemas describe the serialized form.
+The SDK sends `target_architecture`, `target`, `optimization` and `tuning` to CORE
+unchanged. CORE validates them when the Run starts: it normalizes profile names and
+integral CUDA numbers such as `32.0`, and applies tuning constraints only to active
+fields.
 
 See [Contributing](#contributing).
 

@@ -14,7 +14,7 @@ from digitalhub_runtime_tvm.entities._commons.enums import EntityKinds
 if typing.TYPE_CHECKING:
     from digitalhub.plugins import Model
 
-    from digitalhub_runtime_tvm.entities.model.tvm_ir.spec import TvmSourceFormat
+    from digitalhub_runtime_tvm.entities._commons.models import TvmFormat
 
 
 def log_tvm_ir(
@@ -32,7 +32,7 @@ def log_tvm_ir(
     entry: str | None = None,
     inputs: list[dict] | None = None,
     outputs: list[dict] | None = None,
-    source_format: TvmSourceFormat | None = None,
+    source_format: TvmFormat | None = None,
     keep_params_in_input: bool | None = None,
     sanitize_input_names: bool | None = None,
     **kwargs,
@@ -73,7 +73,7 @@ def log_tvm_ir(
         ``zero_point`` (list[int]), and ``quantized_dimension`` (int).
     outputs : list[dict], optional
         Output tensor signatures, with the same fields as ``inputs``.
-    source_format : TvmSourceFormat, optional
+    source_format : str, optional
         Source format: ``auto``, ``onnx``, or ``tflite``.
     keep_params_in_input : bool, optional
         Keep model weights as input variables in ``params.bin`` instead of
@@ -143,7 +143,7 @@ def register_tvm_ir(
     entry: str | None = None,
     inputs: list[dict] | None = None,
     outputs: list[dict] | None = None,
-    source_format: TvmSourceFormat | None = None,
+    source_format: TvmFormat | None = None,
     keep_params_in_input: bool | None = None,
     sanitize_input_names: bool | None = None,
     **kwargs,
@@ -185,7 +185,7 @@ def register_tvm_ir(
         ``zero_point`` (list[int]), and ``quantized_dimension`` (int).
     outputs : list[dict], optional
         Output tensor signatures, with the same fields as ``inputs``.
-    source_format : TvmSourceFormat, optional
+    source_format : str, optional
         Source format: ``auto``, ``onnx``, or ``tflite``.
     keep_params_in_input : bool, optional
         Keep model weights as input variables in ``params.bin`` instead of

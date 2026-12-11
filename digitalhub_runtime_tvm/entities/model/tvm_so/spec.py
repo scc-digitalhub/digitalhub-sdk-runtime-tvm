@@ -4,11 +4,11 @@
 
 from __future__ import annotations
 
-from digitalhub_runtime_tvm.entities.model.tvm.spec import ModelSpecTvm
+from digitalhub_runtime_tvm.entities.model._base.spec import ModelSpecTvm
 
 
 class ModelSpecTvmSo(ModelSpecTvm):
-    """ModelSpecTvmSo specifications."""
+    """Compiled TVM model specifications."""
 
     target: str | None = None
     opt_level: int | None = None

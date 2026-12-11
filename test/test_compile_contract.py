@@ -8,25 +8,20 @@ from copy import deepcopy
 from pathlib import Path
 
 import pytest
-from jsonschema import ValidationError as SchemaValidationError
 from jsonschema.validators import validator_for
-from pydantic import ValidationError
 
 from digitalhub_runtime_tvm.entities.run.compile.spec import RunSpecTvmRunCompile
 
 
-@pytest.fixture(scope="module", params=["sdk", "core"])
-def compile_schema(request):
-    if request.param == "sdk":
-        schema = RunSpecTvmRunCompile.model_json_schema()
-    else:
-        root = Path(os.environ.get("TVM_CORE_SCHEMA_DIR", Path(__file__).parent / "instances" / "schemas"))
-        path = root / "run" / "tvm+compile:run.json"
-        if not path.exists():
-            if os.environ.get("TVM_REQUIRE_CORE_SCHEMAS") == "1":
-                pytest.fail(f"Required CORE schema export is missing: {path}")
-            pytest.skip("CORE schema export is not available under test/instances/schemas")
-        schema = json.loads(path.read_text())
+@pytest.fixture(scope="module")
+def compile_schema():
+    root = Path(os.environ.get("TVM_CORE_SCHEMA_DIR", Path(__file__).parent / "instances" / "schemas"))
+    path = root / "run" / "tvm+compile:run.json"
+    if not path.exists():
+        if os.environ.get("TVM_REQUIRE_CORE_SCHEMAS") == "1":
+            pytest.fail(f"Required CORE schema export is missing: {path}")
+        pytest.skip("CORE schema export is not available under test/instances/schemas")
+    schema = json.loads(path.read_text())
     validator = validator_for(schema)
     validator.check_schema(schema)
     return validator(schema)
@@ -105,7 +100,7 @@ def test_cuda_compile_round_trip_preserves_target_options_and_job_settings(compi
         "arm64-linux-gnu",
     ],
 )
-def test_cuda_requires_explicit_supported_device_and_host(arch, triple, compile_schema):
+def test_supported_cuda_devices_and_hosts_are_sent_unchanged(arch, triple, compile_schema):
     target = cuda_target()
     target["arch"] = arch
     target["host"]["mtriple"] = triple
@@ -116,76 +111,13 @@ def test_cuda_requires_explicit_supported_device_and_host(arch, triple, compile_
     compile_schema.validate(spec)
 
 
-@pytest.mark.parametrize(
-    ("path", "value"),
-    [
-        (("kind",), "opencl"),
-        (("arch",), None),
-        (("arch",), 87),
-        (("arch",), ""),
-        (("arch",), "cuda"),
-        (("arch",), "sm_87 "),
-        (("arch",), "compute_87"),
-        (("arch",), "sm_90aa"),
-        (("host",), None),
-        (("host",), "llvm -mtriple=aarch64-linux-gnu"),
-        (("host",), {}),
-        (("host", "kind"), "cuda"),
-        (("host", "mtriple"), None),
-        (("host", "mtriple"), ""),
-        (("host", "mtriple"), "aarch64"),
-        (("host", "mtriple"), "aarch64-linux-musl"),
-        (("host", "mtriple"), "armv7-linux-gnueabihf"),
-        (("host", "mtriple"), "i686-linux-gnu"),
-        (("host", "mtriple"), "x86_64-w64-mingw32"),
-        (("host", "mtriple"), "x86_64-apple-darwin"),
-        (("host", "mcpu"), 72),
-        (("host", "mfloat-abi"), False),
-        (("host", "mattr"), "+neon"),
-        (("host", "mattr"), ["+neon", 1]),
-        (("host", "num-cores"), True),
-        (("host", "num-cores"), 0),
-        (("max_threads_per_block",), 0),
-        (("max_shared_memory_per_block",), "49152"),
-        (("thread_warp_size",), True),
-    ],
-)
-def test_invalid_cuda_targets_are_rejected_by_validator_and_schema(path, value, compile_schema):
-    target = cuda_target()
-    parent = target
-    for name in path[:-1]:
-        parent = parent[name]
-    parent[path[-1]] = value
-    options = {"task": "tvm+compile://test/task", "function": "tvm://test/function:1", "target": target}
-    with pytest.raises(ValidationError):
-        RunSpecTvmRunCompile.model_validate(options)
-    with pytest.raises(SchemaValidationError) as error:
-        compile_schema.validate(options)
-    assert error.value.absolute_path[0] == "target"
-
-
-@pytest.mark.parametrize("path", [("kind",), ("arch",), ("host",), ("host", "kind"), ("host", "mtriple")])
-def test_cuda_target_cannot_omit_device_or_host_details(path, compile_schema):
-    target = cuda_target()
-    parent = target
-    for name in path[:-1]:
-        parent = parent[name]
-    del parent[path[-1]]
-    options = {"task": "tvm+compile://test/task", "function": "tvm://test/function:1", "target": target}
-    with pytest.raises(ValidationError):
-        RunSpecTvmRunCompile.model_validate(options)
-    with pytest.raises(SchemaValidationError) as error:
-        compile_schema.validate(options)
-    assert error.value.absolute_path[0] == "target"
-
-
 @pytest.mark.parametrize("target", [{"kind": "llvm"}, cuda_target()])
 @pytest.mark.parametrize("alias", [" AUTO ", "site_cpu_alias"])
 def test_explicit_target_alias_is_resolved_by_core(target, alias):
     spec = RunSpecTvmRunCompile(
         function="tvm://test/function:1", task="tvm+compile://test/task", target=target, target_architecture=alias
     ).to_dict()
-    assert spec["target_architecture"] == alias.strip().lower()
+    assert spec["target_architecture"] == alias
     assert spec["target"] == target
 
 
@@ -199,33 +131,6 @@ def test_cpu_targets_keep_optional_triples_and_existing_options(target, compile_
     compile_schema.validate(spec)
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("mtriple", 64),
-        ("mcpu", False),
-        ("mfloat-abi", []),
-        ("mattr", "+neon"),
-        ("mattr", ["+neon", 1]),
-        ("num-cores", True),
-        ("num-cores", 0),
-    ],
-)
-def test_invalid_cpu_target_options_keep_existing_validation(field, value):
-    options = {
-        "task": "tvm+compile://test/task",
-        "function": "tvm://test/function:1",
-        "target": {"kind": "llvm", field: value},
-    }
-    with pytest.raises(ValidationError):
-        RunSpecTvmRunCompile.model_validate(options)
-    schema = RunSpecTvmRunCompile.model_json_schema()
-    validator = validator_for(schema)(schema)
-    with pytest.raises(SchemaValidationError) as error:
-        validator.validate(options)
-    assert error.value.absolute_path[0] == "target"
-
-
 def test_configured_profile_names_remain_open_and_compile_defaults_are_not_invented():
     options = {
         "function": "tvm://test/function:1",
@@ -236,7 +141,7 @@ def test_configured_profile_names_remain_open_and_compile_defaults_are_not_inven
         "function": "tvm://test/function:1",
         "task": options["task"],
         "inputs": {},
-        "target_architecture": "jetson_orin_cuda",
+        "target_architecture": "  JETSON_ORIN_CUDA  ",
     }
     assert RunSpecTvmRunCompile(function="tvm://test/function:1", task=options["task"]).to_dict() == {
         "function": "tvm://test/function:1",
@@ -257,7 +162,7 @@ def test_explicit_target_accepts_auto_aliases(profile, compile_schema):
 
 
 @pytest.mark.parametrize("mode", ["off", "apply"])
-def test_inactive_tuning_values_survive_both_schemas(mode, compile_schema):
+def test_inactive_tuning_values_survive_the_core_schema(mode, compile_schema):
     tuning = {
         "tuning_mode": mode,
         "tuning_trials": "dormant",
@@ -269,41 +174,33 @@ def test_inactive_tuning_values_survive_both_schemas(mode, compile_schema):
     ).to_dict()
     assert spec["tuning"] == tuning
     compile_schema.validate(spec)
-    schema = RunSpecTvmRunCompile.model_json_schema()
-    validator_for(schema)(schema).validate(spec)
 
 
-@pytest.mark.parametrize("change", ["missing_limits", "cache_flush", "blank_rpc", "bad_port"])
-def test_active_cuda_tuning_rejected_consistently(change, compile_schema):
-    target = cuda_target()
-    target.update(max_shared_memory_per_block=49152, max_threads_per_block=1024, thread_warp_size=32)
-    tuning = {"tuning_mode": "tune", "tuning_trials": 8}
-    if change == "missing_limits":
-        del target["thread_warp_size"]
-    elif change == "cache_flush":
-        tuning["tuning_enable_cpu_cache_flush"] = True
-    else:
-        tuning.update(tuning_runner="rpc", rpc_tracker_host="tracker", rpc_tracker_key="gpu", rpc_tracker_port=9190)
-        tuning["rpc_tracker_key" if change == "blank_rpc" else "rpc_tracker_port"] = (
-            "   " if change == "blank_rpc" else 65536
-        )
-    spec = {"task": "tvm+compile://test/task", "function": "tvm://test/function:1", "target": target, "tuning": tuning}
-    with pytest.raises(ValidationError):
-        RunSpecTvmRunCompile.model_validate(spec)
-    with pytest.raises(SchemaValidationError):
-        compile_schema.validate(spec)
-    schema = RunSpecTvmRunCompile.model_json_schema()
-    with pytest.raises(SchemaValidationError):
-        validator_for(schema)(schema).validate(spec)
-
-
-def test_integral_cuda_numbers_are_normalized(compile_schema):
+def test_integral_cuda_numbers_are_sent_unchanged(compile_schema):
     target = cuda_target()
     target["thread_warp_size"] = 32.0
     target["host"]["num-cores"] = 4.0
     spec = RunSpecTvmRunCompile(
         task="tvm+compile://test/task", function="tvm://test/function:1", target=target
     ).to_dict()
-    assert type(spec["target"]["thread_warp_size"]) is int
-    assert type(spec["target"]["host"]["num-cores"]) is int
+    assert spec["target"] == target
+    assert type(spec["target"]["thread_warp_size"]) is float
     compile_schema.validate(spec)
+
+
+def test_targets_and_tuning_are_validated_by_core():
+    options = {
+        "task": "tvm+compile://test/task",
+        "function": "tvm://test/function:1",
+        "target_architecture": " AMD64 ",
+        "target": {"kind": "opencl", "host": {"num-cores": 0}},
+        "tuning": {"tuning_mode": "tune", "tuning_runner": "rpc"},
+    }
+    assert RunSpecTvmRunCompile(**options).to_dict() == {**options, "inputs": {}}
+
+
+def test_the_sdk_schema_of_compile_leaves_the_rules_to_core():
+    schema = RunSpecTvmRunCompile.model_json_schema()
+
+    assert "allOf" not in schema
+    assert schema["properties"]["target"]["anyOf"][0] == {"type": "object", "additionalProperties": True}

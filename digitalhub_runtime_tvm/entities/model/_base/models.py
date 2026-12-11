@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 
 class TensorSpec(BaseModel):
-    """TVM model tensor input/output signature."""
+    """Input or output tensor of a model."""
 
     name: str | None = None
     dtype: str | None = None
@@ -16,6 +16,3 @@ class TensorSpec(BaseModel):
     scale: list[float] | None = None
     zero_point: list[int] | None = None
     quantized_dimension: int | None = None
-
-    def to_dict(self):
-        return self.model_dump()

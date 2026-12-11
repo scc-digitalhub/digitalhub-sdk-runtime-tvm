@@ -2,24 +2,30 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from pydantic import model_validator
+from digitalhub.plugins import CoreServiceType
+from pydantic import Field, model_validator
 
-from digitalhub_runtime_tvm.entities._mixin.execution.spec import TvmServeSpecMixin
 from digitalhub_runtime_tvm.entities.run._base.spec import RunSpecTvmRun, normalize_model_path
 
 
-class RunSpecTvmRunServe(RunSpecTvmRun, TvmServeSpecMixin):
-    """
-    Tvm serve run specifications.
-    """
+class RunSpecTvmRunServe(RunSpecTvmRun):
+    """TVM serve run specifications."""
 
-    @classmethod
-    def from_dict(cls, obj: dict):
-        # Older CORE versions persisted zero replicas on failed Serve runs.
-        if type(obj.get("replicas")) is int and obj["replicas"] == 0:
-            spec = super().from_dict({**obj, "replicas": None})
-            return spec.model_copy(update={"replicas": 0})
-        return super().from_dict(obj)
+    # The shared SDK builder also accepts the field alias in keyword arguments.
+    so_model_path: str | None = Field(
+        default=None,
+        alias="model_path",
+        validation_alias="so_model_path",
+        serialization_alias="so_model_path",
+        pattern=r"^store://[^/]+/model/tvm-so/[^/:]+:[^/]+$",
+    )
+    target_architecture: str | None = None
+    served_name: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9]([a-zA-Z0-9._-]*[a-zA-Z0-9])?$")
+    image: str | None = None
+    replicas: int | None = None
+    workers: int | None = Field(default=None, ge=1)
+    service_type: CoreServiceType | None = Field(default=None, json_schema_extra={"default": "ClusterIP"})
+    service_name: str | None = None
 
     @model_validator(mode="before")
     @classmethod
