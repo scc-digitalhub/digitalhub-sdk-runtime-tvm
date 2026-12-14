@@ -2,13 +2,15 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from pydantic import Field, model_validator
+from pydantic import Field
 
-from digitalhub_runtime_tvm.entities.run._base.spec import RunSpecTvmRun, normalize_model_path
+from digitalhub_runtime_tvm.entities.run._base.spec import RunSpecTvmRun
 
 
 class RunSpecTvmRunCompile(RunSpecTvmRun):
     """TVM compile run specifications."""
+
+    _model_path_field = "ir_model_path"
 
     # The shared SDK builder also accepts the field alias in keyword arguments.
     ir_model_path: str | None = Field(
@@ -20,8 +22,3 @@ class RunSpecTvmRunCompile(RunSpecTvmRun):
     tuning: dict | None = None
     tag: str | None = None
     image: str | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def read_legacy_path(cls, data):
-        return normalize_model_path(data, "ir_model_path") if isinstance(data, dict) else data
