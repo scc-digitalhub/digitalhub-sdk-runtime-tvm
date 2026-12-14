@@ -134,13 +134,14 @@ def test_model_selection_matches_the_core_export(so_model_path):
 )
 def test_invalid_serve_options_are_rejected(field, value):
     with pytest.raises(ValidationError) as error:
-        RunSpecTvmRunServe.model_validate(
-            {
+        build_spec(
+            RunSpecTvmRunServe,
+            **{
                 "function": "tvm://test/function:1",
                 "task": "tvm+serve://test/task",
                 "so_model_path": "store://test/model/tvm-so/model:version",
                 field: value,
-            }
+            },
         )
     assert error.value.errors()[0]["loc"] == (field,)
 

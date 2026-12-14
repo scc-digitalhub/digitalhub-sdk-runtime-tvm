@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from digitalhub.plugins import SectionModel
 
 
-class TensorSpec(BaseModel):
+class TensorSpec(SectionModel):
     """Input or output tensor of a model."""
 
     name: str | None = None
