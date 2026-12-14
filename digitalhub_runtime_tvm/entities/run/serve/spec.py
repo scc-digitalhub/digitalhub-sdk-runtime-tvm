@@ -3,13 +3,15 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from digitalhub.plugins import CoreServiceType
-from pydantic import Field, model_validator
+from pydantic import Field
 
-from digitalhub_runtime_tvm.entities.run._base.spec import RunSpecTvmRun, normalize_model_path
+from digitalhub_runtime_tvm.entities.run._base.spec import RunSpecTvmRun
 
 
 class RunSpecTvmRunServe(RunSpecTvmRun):
     """TVM serve run specifications."""
+
+    _model_path_field = "so_model_path"
 
     # The shared SDK builder also accepts the field alias in keyword arguments.
     so_model_path: str | None = Field(
@@ -26,8 +28,3 @@ class RunSpecTvmRunServe(RunSpecTvmRun):
     workers: int | None = Field(default=None, ge=1)
     service_type: CoreServiceType | None = Field(default=None, json_schema_extra={"default": "ClusterIP"})
     service_name: str | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def read_legacy_path(cls, data):
-        return normalize_model_path(data, "so_model_path") if isinstance(data, dict) else data
