@@ -7,7 +7,7 @@ from typing import ClassVar
 
 from pydantic import Field, field_validator, model_validator
 
-from digitalhub_runtime_tvm.entities.run._base.spec import RunSpecTvmRun, normalize_model_path
+from digitalhub_runtime_tvm.entities.run._base.spec import RunSpecTvmRun
 from digitalhub_runtime_tvm.entities.run.compile.models import TvmOptimization, TvmTuning
 
 _CUDA_ARCH_PATTERN = r"^sm_[0-9]+[a-z]?$"
@@ -24,6 +24,8 @@ _LLVM_TARGET_PROPERTIES = {
 
 class RunSpecTvmRunCompile(RunSpecTvmRun):
     """Tvm compile run specifications."""
+
+    _model_path_field = "ir_model_path"
 
     # Flat group options are normalized before Pydantic validates the fields.
     ALLOW_EXTRA_INPUTS: ClassVar[bool] = True
@@ -74,9 +76,8 @@ class RunSpecTvmRunCompile(RunSpecTvmRun):
     image: str | None = None
 
     def __init__(self, **data) -> None:
-        data = normalize_model_path(data, "ir_model_path")
-        data.pop("so_model", None)
         allowed_fields = set(type(self).model_fields) | type(self).FLAT_OPTION_FIELDS
+        allowed_fields.update(("model_path", "so_model"))
         allowed_fields.update(field.alias for field in type(self).model_fields.values() if isinstance(field.alias, str))
         unknown_fields = sorted(set(data) - allowed_fields)
         if unknown_fields:
@@ -87,36 +88,30 @@ class RunSpecTvmRunCompile(RunSpecTvmRun):
     @classmethod
     def __get_pydantic_json_schema__(cls, core_schema, handler):
         schema = handler(core_schema)
-        schema.setdefault("allOf", []).extend(
-            [
-                {
-                    "if": {"required": ["target"], "properties": {"target": {"type": "object", "minProperties": 1}}},
-                    "then": {"properties": {"target_architecture": {"enum": [None, "auto", "cpu", "llvm"]}}},
-                },
-                {
-                    "if": {
-                        "required": ["target", "tuning"],
-                        "properties": {
-                            "target": {
-                                "type": "object",
-                                "required": ["kind"],
-                                "properties": {"kind": {"const": "cuda"}},
-                            },
-                            "tuning": {
-                                "type": "object",
-                                "required": ["tuning_mode"],
-                                "properties": {"tuning_mode": {"const": "tune"}},
-                            },
+        schema.setdefault("allOf", []).append(
+            {
+                "if": {
+                    "required": ["target", "tuning"],
+                    "properties": {
+                        "target": {
+                            "type": "object",
+                            "required": ["kind"],
+                            "properties": {"kind": {"const": "cuda"}},
+                        },
+                        "tuning": {
+                            "type": "object",
+                            "required": ["tuning_mode"],
+                            "properties": {"tuning_mode": {"const": "tune"}},
                         },
                     },
-                    "then": {
-                        "properties": {
-                            "target": {"required": list(_CUDA_DEVICE_LIMITS)},
-                            "tuning": {"properties": {"tuning_enable_cpu_cache_flush": {"enum": [None, False]}}},
-                        }
-                    },
                 },
-            ]
+                "then": {
+                    "properties": {
+                        "target": {"required": list(_CUDA_DEVICE_LIMITS)},
+                        "tuning": {"properties": {"tuning_enable_cpu_cache_flush": {"enum": [None, False]}}},
+                    }
+                },
+            }
         )
         return schema
 
@@ -152,8 +147,6 @@ class RunSpecTvmRunCompile(RunSpecTvmRun):
         if not target:
             return self
 
-        if self.target_architecture not in (None, "auto", "cpu", "llvm"):
-            raise ValueError("Use target or target_architecture, not both; leave the profile at auto")
         kind = target.get("kind")
         if kind not in ("llvm", "cuda"):
             raise ValueError("target.kind must be llvm or cuda")

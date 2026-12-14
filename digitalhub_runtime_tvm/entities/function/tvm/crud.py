@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import typing
 
-from digitalhub.entities.function.crud import new_function
+from digitalhub import new_function
 
 from digitalhub_runtime_tvm.entities._commons.enums import EntityKinds
 from digitalhub_runtime_tvm.entities._commons.models import TvmFormat
@@ -31,8 +31,7 @@ def new_function_tvm(
     """
     Create a TVM function entity.
 
-    The legacy so_model argument is ignored. Select the compiled Model with
-    so_model_path on the serve Run.
+    The legacy so_model argument is ignored. Set so_model_path on the serve Run to pin a compiled Model.
 
     Examples
     --------

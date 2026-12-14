@@ -2,27 +2,20 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from typing import ClassVar
+
 from digitalhub.plugins import RunSpecFunction
 from pydantic import Field, field_validator, model_validator
 
 from digitalhub_runtime_tvm.entities._commons.models import TvmFormat
 
 
-def normalize_model_path(data: dict, field: str) -> dict:
-    if "model_path" not in data:
-        return data
-    normalized = dict(data)
-    previous = normalized.pop("model_path")
-    if field in normalized and normalized[field] != previous:
-        raise ValueError(f"Conflicting values for model_path and {field}")
-    normalized[field] = previous
-    return normalized
-
-
 class RunSpecTvmRun(RunSpecFunction):
     """
     Tvm run specifications.
     """
+
+    _model_path_field: ClassVar[str | None] = None
 
     model: str | None = None
     inputs: dict[str, str] = Field(default_factory=dict)
@@ -39,9 +32,17 @@ class RunSpecTvmRun(RunSpecFunction):
 
     @model_validator(mode="before")
     @classmethod
-    def ignore_legacy_compiled_model(cls, data):
-        if isinstance(data, dict) and "so_model" in data:
-            data = {key: value for key, value in data.items() if key != "so_model"}
+    def read_legacy_fields(cls, data):
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        data.pop("so_model", None)
+        field = cls._model_path_field
+        if field and "model_path" in data:
+            previous = data.pop("model_path")
+            if field in data and data[field] != previous:
+                raise ValueError(f"Conflicting values for model_path and {field}")
+            data[field] = previous
         return data
 
     @field_validator("inputs", mode="before")

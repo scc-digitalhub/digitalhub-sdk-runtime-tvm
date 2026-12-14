@@ -27,7 +27,7 @@ def test_serve_spec_round_trip():
         "so_model_path": "store://test/model/tvm-so/model:version",
         "served_name": "model-1",
         "image": "example/runtime:test",
-        "replicas": 0,
+        "replicas": 2,
         "workers": 2,
         "service_type": "ClusterIP",
         "service_name": "public",
@@ -54,20 +54,20 @@ def test_serve_spec_does_not_invent_runtime_defaults():
 
 
 @pytest.mark.parametrize(
-    "so_model_path", [None, "", " ", "store://test/model/tvm-so/model", "store://test/model/tvm-ir/model:version"]
+    "so_model_path", ["", " ", "store://test/model/tvm-so/model", "store://test/model/tvm-ir/model:version"]
 )
-def test_serve_requires_a_versioned_compiled_model(so_model_path):
+def test_explicit_serve_model_must_be_versioned(so_model_path):
     with pytest.raises(ValidationError):
         RunSpecTvmRunServe(function="tvm://test/function:1", task="tvm+serve://test/task", so_model_path=so_model_path)
 
 
 def test_serve_cannot_use_a_legacy_function_or_run_reference():
-    with pytest.raises(ValidationError):
-        RunSpecTvmRunServe(
-            function="tvm://test/function:1",
-            task="tvm+serve://test/task",
-            so_model="store://test/model/tvm-so/model:old",
-        )
+    run = RunSpecTvmRunServe(
+        function="tvm://test/function:1", task="tvm+serve://test/task",
+        profile="orin", target_architecture="jetson_orin_cuda", so_model="store://test/model/tvm-so/model:old",
+    ).to_dict()
+    assert run["target_architecture"] == "jetson_orin_cuda"
+    assert "so_model_path" not in run
     assert "so_model" not in FunctionSpecTvm.model_fields
     assert "so_model" not in RunSpecTvmRunServe.model_fields
     assert "so_model_path" not in TaskSpecTvmServe.model_fields
@@ -88,6 +88,7 @@ def test_legacy_function_and_run_snapshots_remain_readable_without_mutation():
     assert parsed["so_model_path"] == "store://test/model/tvm-so/model:chosen"
     assert "so_model" not in parsed
     assert "so_model" in run
+    assert RunSpecTvmRunServe.from_dict({**run, "replicas": 0}).to_dict()["replicas"] == 0
 
 
 def test_legacy_crud_positional_arguments_keep_uuid_and_version():
@@ -141,6 +142,7 @@ def test_model_selection_matches_the_core_export(so_model_path):
         ("served_name", "-model"),
         ("served_name", ""),
         ("replicas", -1),
+        ("replicas", 0),
         ("workers", 0),
         ("service_type", "Unsupported"),
     ],
@@ -194,3 +196,27 @@ def test_legacy_path_serializes_with_phase_name(spec_cls, kind, field, model_kin
     assert field not in legacy
     with pytest.raises(ValueError, match="Conflicting"):
         build_spec(spec_cls, **legacy, **{field: key + "2"})
+
+
+@pytest.mark.parametrize("action,method,output,field,kind", [
+    ("build", "compile_from", "ir_module", "ir_model_path", "tvm-ir"),
+    ("compile", "serve_from", "compiled_so", "so_model_path", "tvm-so"),
+])
+def test_forward_completed_run(action, method, output, field, kind):
+    from digitalhub_runtime_tvm.entities.function.tvm.entity import FunctionTvm
+
+    function = mock.Mock(spec=FunctionTvm)
+    source = mock.Mock(kind=f"tvm+{action}:run")
+    key = f"store://test/model/{kind}/chosen:v1"
+    source.status.state = "COMPLETED"
+    source.status.to_dict.return_value = {"outputs": {output: key}}
+    forward = getattr(FunctionTvm, method)
+    forward(function, source, profile="selected")
+    function.run.assert_called_once_with(method.split("_")[0], **{field: key}, profile="selected")
+    source.status.to_dict.return_value = {"outputs": {output: "/tmp/unversioned"}}
+    with pytest.raises(ValueError):
+        forward(function, source)
+    source.status.state = "RUNNING"
+    with pytest.raises(ValueError):
+        forward(function, source)
+    assert function.run.call_count == 1
