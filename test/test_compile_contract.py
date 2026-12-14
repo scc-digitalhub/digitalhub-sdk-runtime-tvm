@@ -180,18 +180,12 @@ def test_cuda_target_cannot_omit_device_or_host_details(path, compile_schema):
 
 
 @pytest.mark.parametrize("target", [{"kind": "llvm"}, cuda_target()])
-def test_explicit_targets_are_exclusive_with_configured_profiles(target):
-    with pytest.raises(ValidationError, match="Use target or target_architecture"):
-        RunSpecTvmRunCompile(
-            function="tvm://test/function:1",
-            task="tvm+compile://test/task",
-            target=target,
-            target_architecture="jetson_orin_cuda",
-        )
+@pytest.mark.parametrize("alias", [" AUTO ", "site_cpu_alias"])
+def test_explicit_target_alias_is_resolved_by_core(target, alias):
     spec = RunSpecTvmRunCompile(
-        function="tvm://test/function:1", task="tvm+compile://test/task", target=target, target_architecture=" AUTO "
+        function="tvm://test/function:1", task="tvm+compile://test/task", target=target, target_architecture=alias
     ).to_dict()
-    assert spec["target_architecture"] == "auto"
+    assert spec["target_architecture"] == alias.strip().lower()
     assert spec["target"] == target
 
 

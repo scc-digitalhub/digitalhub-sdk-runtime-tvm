@@ -7,7 +7,6 @@ from __future__ import annotations
 import typing
 
 from digitalhub.plugins import log_base_model, register_base_model
-from digitalhub.utils.types import SourcesOrListOfSources
 
 from digitalhub_runtime_tvm.entities._commons.enums import EntityKinds
 
@@ -17,7 +16,7 @@ if typing.TYPE_CHECKING:
 
 def log_onnx(
     project: str,
-    source: SourcesOrListOfSources,
+    source: str | list[str],
     name: str | None = None,
     drop_existing: bool = False,
     path: str | None = None,
@@ -39,7 +38,7 @@ def log_onnx(
     ----------
     project : str
         Project name.
-    source : SourcesOrListOfSources
+    source : str | list[str]
         Local ONNX model source path or paths.
     name : str, optional
         Entity name. If omitted, it is inferred from ``source``.
@@ -112,7 +111,7 @@ def log_onnx(
 
 def register_onnx(
     project: str,
-    source: SourcesOrListOfSources,
+    source: str | list[str],
     name: str | None = None,
     uuid: str | None = None,
     version: str | None = None,
@@ -135,7 +134,7 @@ def register_onnx(
     ----------
     project : str
         Project name.
-    source : SourcesOrListOfSources
+    source : str | list[str]
         Path or URI of the existing ONNX model.
     name : str, optional
         Entity name. If omitted, it is inferred from ``source``.
