@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: scc-digitalhub/digitalhub-sdk
-          ref: main
+          ref: 0.16.x
           path: digitalhub-sdk
       - name: Test with pytest
         env:
