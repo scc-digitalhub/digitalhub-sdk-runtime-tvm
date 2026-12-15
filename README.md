@@ -67,7 +67,19 @@ dependencies. It is independent of `simplify`. With sorting disabled, ONNX valid
 remains enabled and rejects unordered graphs. The source ONNX Model is preserved;
 the build publishes the converted TVM IR rather than a separate sorted ONNX Model.
 
-Compile accepts `ir_model_path` to override `function.spec.ir_model`. Serve uses the target preset supplied by the execution profile or by the Run's `target_architecture`. For the Function's current IR, CORE chooses the most recently requested compatible Compile that completed successfully and still has a ready Model. Set `so_model_path` to a versioned `tvm-so` key to pin a specific build. The Serve Run keeps that key for its lifetime.
+Compile accepts `ir_model_path` to override `function.spec.ir_model`.
+When you omit `so_model_path`, CORE selects a compiled Model when Serve starts.
+It uses the Function's current IR and the serving target from the profile or
+`target_architecture`. Among successful, compatible Compiles with a ready Model,
+CORE chooses the most recently requested one.
+
+The console summary shows the request before CORE makes this choice.
+The `model` field identifies the original ONNX or TFLite source. Check
+`run.spec.so_model_path` after startup to see which compiled Model CORE selected.
+To choose the version yourself, set `so_model_path` to a versioned `tvm-so` key
+from the Compile Run's `status.outputs.compiled_so`. The Serve Run keeps that key
+for its lifetime.
+
 Other serve options are `served_name`, `image`,
 `replicas`, `workers`, `service_type` and `service_name`.
 
